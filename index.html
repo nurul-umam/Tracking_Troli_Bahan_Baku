@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Jadwal Premix & Giling — Siklus 1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .kanban-col { min-height: 440px; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- TOP DARK HEADER & KPI BAR -->
+  <header class="bg-[#0f172a] text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 pt-4 pb-5">
+      
+      <!-- Row 1: Title & Controls -->
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="bg-amber-500 text-slate-950 text-[11px] font-extrabold px-2 py-0.5 rounded tracking-wide">LIQUID J2</span>
+            <span class="bg-slate-700 text-sky-300 text-[11px] font-bold px-2 py-0.5 rounded tracking-wide">OPERATOR</span>
+            <span class="text-xs text-slate-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Update: <strong id="clockDisplay" class="text-slate-200 font-medium tabular-nums">--</strong>
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            Monitoring Jadwal Premix &amp; Giling — Siklus 1
+          </h1>
+        </div>
+
+        <!-- Search & Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 sm:flex-initial">
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Cari No PO / Item / LVL..."
+              class="w-full sm:w-64 bg-slate-800/90 border border-slate-700 text-sm text-white placeholder-slate-400 rounded-lg pl-3 pr-8 py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+            <button id="clearSearchBtn" title="Hapus pencarian" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs">✕</button>
+          </div>
+
+          <button onclick="manualRefresh()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+            <span>↻</span> Refresh
+          </button>
+
+          <button onclick="openAddModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-lg transition shadow-sm flex items-center gap-1">
+            <span>+</span> Tambah PO
+          </button>
+
+          <button onclick="resetDemoData()" title="Reset ke data awal demo" class="bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold px-3 py-2 rounded-lg transition">
+            Reset Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: 5 Interactive KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="kpiContainer">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- SECTION 1: STATUS REAL-TIME MESIN GILING -->
+    <section>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+          STATUS REAL-TIME MESIN GILING (ROLL MILL &amp; BEAD MILL)
+        </h2>
+        <span class="text-xs text-slate-500">Klik dropdown status atau tombol aksi untuk kendali operasional mesin</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="machinesGrid">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- SECTION 2: ALUR PRODUKSI PREMIX & MILLING -->
+    <section>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+            ALUR PRODUKSI PREMIX &amp; MILLING
+          </h2>
+          <span id="activeFilterBadge" class="hidden bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold px-2.5 py-0.5 rounded-full"></span>
+        </div>
+        <span id="filterSummaryText" class="text-xs text-slate-500 font-medium">Menampilkan semua item</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4" id="kanbanBoard">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL TAMBAH / EDIT PO -->
+  <div id="poModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-sm font-extrabold tracking-wide">Tambah PO Baru</h3>
+        <button onclick="closePoModal()" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <form id="poForm" onsubmit="savePoForm(event)" class="p-5 space-y-3.5 text-sm">
+        <input type="hidden" id="editPoId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nomor PO *</label>
+            <input id="inputPoNumber" required type="text" placeholder="210000068xxx" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Batch Size (Kg) *</label>
+            <input id="inputBatch" required type="text" placeholder="1.000 Kg" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Nama Item / Produk *</label>
+          <input id="inputItemName" required type="text" placeholder="Contoh: OMG COVERLAST LIQUID FNDTN 31W" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500 uppercase" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Vessel / Mixer (LVL) *</label>
+            <select id="inputVessel" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold">
+              <option value="LVL02">LVL02</option>
+              <option value="LVL05">LVL05</option>
+              <option value="LVL08">LVL08</option>
+              <option value="LVL12">LVL12</option>
+              <option value="LVL18">LVL18</option>
+              <option value="LVL26">LVL26</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Target Mesin Giling</label>
+            <select id="inputTargetMachine" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold">
+              <option value="LBM02">LBM02 (Bead Mill 02)</option>
+              <option value="LBM01">LBM01 (Bead Mill 01)</option>
+              <option value="LRM01">LRM01 (Roll Mill 01)</option>
+              <option value="LRM02">LRM02 (Roll Mill 02)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tahap Proses</label>
+            <select id="inputStage" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="belum_premix">1. Belum Premix</option>
+              <option value="sedang_premix">2. Sedang Premix</option>
+              <option value="sudah_premix">3. Sudah Premix</option>
+              <option value="selesai_giling">4. Selesai Giling</option>
+            </select>
+          </div>
+          <div class="flex items-center pt-5">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="inputKurangBahan" type="checkbox" class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500" />
+              <span class="text-xs font-bold text-rose-700">Tandai Kurang Bahan</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Note)</label>
+          <input id="inputNote" type="text" placeholder="Contoh: NOTE: PENGAWASAN" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closePoModal()" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white shadow-xs">Simpan Data PO</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-700 transition-all"></div>
+
+  <script>
+    // Opsional: isi URL Web App Google Apps Script jika ingin sinkronisasi ke Google Sheets
+    const APPS_SCRIPT_URL = "";
+    const STORAGE_KEY = "liquid_j2_premix_milling_v1";
+
+    const DEFAULT_STATE = {
+      kpiFilter: "ALL",
+      machines: [
+        { id: "LRM01", label: "Roll Mill 01", status: "Tunggu Jadwal", activePoId: null, startedAt: null },
+        { id: "LRM02", label: "Roll Mill 02", status: "Cleaning", activePoId: null, startedAt: null },
+        { id: "LBM01", label: "Bead Mill 01", status: "Tunggu Jadwal", activePoId: null, startedAt: null },
+        { id: "LBM02", label: "Bead Mill 02", status: "Sedang Giling", activePoId: "po-1", startedAt: Date.now() - (7 * 60 + 48) * 1000 }
+      ],
+      pos: [
+        {
+          id: "po-1",
+          poNumber: "210000067911",
+          itemName: "OMG COVERLAST LIQUID FNDTN 31W",
+          batch: "1.000 Kg",
+          vessel: "LVL08",
+          targetMachine: "LBM02",
+          stage: "sedang_giling",
+          kurangBahan: false,
+          note: ""
+        },
+        {
+          id: "po-2",
+          poNumber: "210000066902",
+          itemName: "WD LIGHTENING FRESH BB TINT 02",
+          batch: "1.000 Kg",
+          vessel: "LVL02",
+          targetMachine: "LRM01",
+          stage: "belum_premix",
+          kurangBahan: false,
+          note: ""
+        },
+        {
+          id: "po-3",
+          poNumber: "210000067157",
+          itemName: "OMG ULTIMATE POWER CSHN 32W",
+          batch: "500 Kg",
+          vessel: "LVL05",
+          targetMachine: "LBM01",
+          stage: "belum_premix",
+          kurangBahan: false,
+          note: "NOTE: PENGAWASAN"
+        },
+        {
+          id: "po-4",
+          poNumber: "210000067683",
+          itemName: "EM DAILY MATTE CSHN",
+          batch: "30 Kg",
+          vessel: "LVL26",
+          targetMachine: "LRM02",
+          stage: "belum_premix",
+          kurangBahan: false,
+          note: ""
+        },
+        {
+          id: "po-5",
+          poNumber: "210000067840",
+          itemName: "WD COLORFIT VELVET MATTE FNDTN",
+          batch: "750 Kg",
+          vessel: "LVL12",
+          targetMachine: "LBM01",
+          stage: "belum_premix",
+          kurangBahan: false,
+          note: ""
+        }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { console.warn(e); }
+      return structuredClone(DEFAULT_STATE);
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (APPS_SCRIPT_URL) {
+        fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        }).catch(() => {});
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const formatted = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) +
+        ", " + now.toTimeString().slice(0, 8);
+      document.getElementById("clockDisplay").textContent = formatted;
+
+      // Update live machine timers
+      state.machines.forEach(m => {
+        if (m.status === "Sedang Giling" && m.startedAt) {
+          const timerEl = document.getElementById(`timer-${m.id}`);
+          if (timerEl) timerEl.textContent = formatDuration(Date.now() - m.startedAt);
+        }
+      });
+    }
+
+    // KPI CARDS
+    function renderKPI() {
+      const total = state.pos.length;
+      const belumPremix = state.pos.filter(p => p.stage === "belum_premix").length;
+      const sedangPremix = state.pos.filter(p => p.stage === "sedang_premix").length;
+      const selesaiGiling = state.pos.filter(p => p.stage === "selesai_giling").length;
+      const kurangBahan = state.pos.filter(p => p.kurangBahan).length;
+
+      const cards = [
+        { key: "ALL", label: "TOTAL PO", value: total, border: "border-slate-700", bg: "bg-slate-800/80", text: "text-white", sub: "text-slate-400" },
+        { key: "belum_premix", label: "BELUM PREMIX", value: belumPremix, border: "border-sky-800/70", bg: "bg-slate-800/80", text: "text-white", sub: "text-sky-400" },
+        { key: "sedang_premix", label: "SEDANG PREMIX", value: sedangPremix, border: "border-amber-700/70", bg: "bg-slate-800/80", text: "text-amber-400", sub: "text-amber-400" },
+        { key: "selesai_giling", label: "SELESAI GILING", value: selesaiGiling, border: "border-emerald-800/70", bg: "bg-slate-800/80", text: "text-emerald-400", sub: "text-emerald-400" },
+        { key: "kurang_bahan", label: "KURANG BAHAN", value: kurangBahan, border: "border-rose-800/80", bg: "bg-rose-950/50", text: "text-rose-400", sub: "text-rose-400" }
+      ];
+
+      document.getElementById("kpiContainer").innerHTML = cards.map(c => {
+        const active = state.kpiFilter === c.key;
+        return `
+          <button
+            onclick="toggleKpiFilter('${c.key}')"
+            class="text-left rounded-xl px-4 py-3 border transition-all cursor-pointer ${c.bg} ${c.border} ${active ? 'ring-2 ring-amber-400 scale-[1.01]' : 'hover:border-slate-500'}"
+          >
+            <div class="text-[11px] font-bold tracking-wider ${c.sub}">${c.label}</div>
+            <div class="text-2xl font-extrabold mt-0.5 tabular-nums ${c.text}">${c.value}</div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function toggleKpiFilter(key) {
+      state.kpiFilter = (state.kpiFilter === key && key !== "ALL") ? "ALL" : key;
+      saveState();
+      renderAll();
+    }
+
+    // MACHINE CARDS
+    function renderMachines() {
+      const statusStyles = {
+        "Tunggu Jadwal": "bg-amber-50 text-amber-800 border-amber-200",
+        "Cleaning": "bg-indigo-50 text-indigo-700 border-indigo-200",
+        "Sedang Giling": "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "Breakdown": "bg-rose-50 text-rose-700 border-rose-200"
+      };
+
+      document.getElementById("machinesGrid").innerHTML = state.machines.map(m => {
+        const activePo = m.activePoId ? state.pos.find(p => p.id === m.activePoId) : null;
+        const badgeClass = statusStyles[m.status] || statusStyles["Tunggu Jadwal"];
+        const isRunning = m.status === "Sedang Giling" && activePo;
+
+        return `
+          <div class="bg-white rounded-xl border ${isRunning ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-slate-200'} p-4 shadow-xs flex flex-col justify-between min-h-[148px]">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-medium text-slate-400">${m.label}</div>
+                <div class="text-base font-extrabold text-slate-900 tracking-tight">${m.id}</div>
+              </div>
+
+              <select
+                onchange="changeMachineStatus('${m.id}', this.value)"
+                class="text-xs font-bold px-2.5 py-1 rounded-full border cursor-pointer focus:outline-none ${badgeClass}"
+              >
+                <option value="Tunggu Jadwal" ${m.status === "Tunggu Jadwal" ? "selected" : ""}>• Tunggu Jadwal</option>
+                <option value="Cleaning" ${m.status === "Cleaning" ? "selected" : ""}>• Cleaning</option>
+                <option value="Sedang Giling" ${m.status === "Sedang Giling" ? "selected" : ""}>• Sedang Giling</option>
+                <option value="Breakdown" ${m.status === "Breakdown" ? "selected" : ""}>• Breakdown</option>
+              </select>
+            </div>
+
+            ${isRunning ? `
+              <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2.5">
+                <div class="flex items-start justify-between gap-2 text-xs">
+                  <span class="text-slate-400 font-semibold shrink-0">PO Aktif:</span>
+                  <div class="text-right">
+                    <div class="font-extrabold text-slate-800">${activePo.poNumber}</div>
+                    <div class="text-[11px] font-bold text-slate-600 leading-tight">${activePo.itemName}</div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <div class="text-xs font-extrabold text-emerald-700 tabular-nums flex items-center gap-1">
+                    <span>⏱</span>
+                    <span id="timer-${m.id}">${formatDuration(Date.now() - (m.startedAt || Date.now()))}</span>
+                  </div>
+                  <button
+                    onclick="finishMilling('${m.id}')"
+                    class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition shadow-xs cursor-pointer"
+                  >
+                    Selesai Giling →
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <div class="mt-6 text-xs text-slate-400 italic">
+                ${m.status === "Cleaning" ? "Mesin sedang proses sanitasi / cleaning" :
+                  m.status === "Breakdown" ? "Mesin kendala teknis — cek maintenance" :
+                  "Tidak ada proses giling aktif"}
+              </div>
+            `}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function changeMachineStatus(machineId, newStatus) {
+      const m = state.machines.find(x => x.id === machineId);
+      if (!m) return;
+      m.status = newStatus;
+      if (newStatus === "Sedang Giling" && !m.startedAt) {
+        m.startedAt = Date.now();
+      }
+      if (newStatus !== "Sedang Giling" && !m.activePoId) {
+        m.startedAt = null;
+      }
+      saveState();
+      renderMachines();
+      showToast(`Status ${machineId} diubah ke ${newStatus}`);
+    }
+
+    function finishMilling(machineId) {
+      const m = state.machines.find(x => x.id === machineId);
+      if (!m || !m.activePoId) return;
+      const po = state.pos.find(p => p.id === m.activePoId);
+      if (po) {
+        po.stage = "selesai_giling";
+      }
+      m.activePoId = null;
+      m.startedAt = null;
+      m.status = "Tunggu Jadwal";
+      saveState();
+      renderAll();
+      showToast(`PO ${po ? po.poNumber : ""} selesai giling di ${machineId}!`);
+    }
+
+    // KANBAN BOARD
+    function renderKanban() {
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      document.getElementById("clearSearchBtn").classList.toggle("hidden", !query);
+
+      const filtered = state.pos.filter(p => {
+        if (state.kpiFilter === "kurang_bahan" && !p.kurangBahan) return false;
+        if (["belum_premix", "sedang_premix", "selesai_giling"].includes(state.kpiFilter) && p.stage !== state.kpiFilter) return false;
+        if (query) {
+          const hay = `${p.poNumber} ${p.itemName} ${p.vessel} ${p.targetMachine}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const badge = document.getElementById("activeFilterBadge");
+      const summary = document.getElementById("filterSummaryText");
+      if (state.kpiFilter !== "ALL" || query) {
+        badge.classList.remove("hidden");
+        badge.textContent = `Filter aktif (${filtered.length} PO)`;
+        summary.textContent = `Menampilkan ${filtered.length} dari ${state.pos.length} total PO`;
+      } else {
+        badge.classList.add("hidden");
+        summary.textContent = "Menampilkan semua item";
+      }
+
+      const columns = [
+        {
+          id: "belum_premix",
+          title: "1. BELUM PREMIX",
+          dot: "bg-slate-400",
+          wrap: "bg-slate-200/70 border-slate-300/80",
+          badge: "bg-slate-300 text-slate-800"
+        },
+        {
+          id: "sedang_premix",
+          title: "2. SEDANG PREMIX",
+          dot: "bg-sky-500",
+          wrap: "bg-sky-100/70 border-sky-200",
+          badge: "bg-sky-200 text-sky-900"
+        },
+        {
+          id: "sudah_premix",
+          title: "3. SUDAH PREMIX",
+          dot: "bg-amber-500",
+          wrap: "bg-amber-100/70 border-amber-200",
+          badge: "bg-amber-200 text-amber-900"
+        },
+        {
+          id: "selesai_giling",
+          title: "4. SELESAI GILING",
+          dot: "bg-emerald-500",
+          wrap: "bg-emerald-100/70 border-emerald-200",
+          badge: "bg-emerald-200 text-emerald-900"
+        }
+      ];
+
+      document.getElementById("kanbanBoard").innerHTML = columns.map(col => {
+        // Items in column (include sedang_giling inside sudah_premix with running indicator so user sees where active milling PO is)
+        const items = filtered.filter(p =>
+          col.id === "sudah_premix" ? (p.stage === "sudah_premix" || p.stage === "sedang_giling") : p.stage === col.id
+        );
+
+        return `
+          <div class="rounded-xl border ${col.wrap} p-3 kanban-col flex flex-col">
+            <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-black/5">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full ${col.dot}"></span>
+                <h3 class="text-xs font-extrabold tracking-wide text-slate-700">${col.title}</h3>
+              </div>
+              <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums ${col.badge}">${items.length}</span>
+            </div>
+
+            <div class="space-y-3 flex-1">
+              ${items.length === 0 ? `
+                <div class="h-32 flex items-center justify-center text-xs text-slate-400 italic">
+                  Belum ada PO di tahap ini
+                </div>
+              ` : items.map(po => renderPoCard(po)).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderPoCard(po) {
+      let actionHtml = "";
+
+      if (po.stage === "belum_premix") {
+        actionHtml = `
+          <button onclick="advanceStage('${po.id}', 'sedang_premix')" class="w-full bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold py-2 rounded-lg transition cursor-pointer">
+            Mulai Premix →
+          </button>
+        `;
+      } else if (po.stage === "sedang_premix") {
+        actionHtml = `
+          <button onclick="advanceStage('${po.id}', 'sudah_premix')" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold py-2 rounded-lg transition cursor-pointer">
+            Selesai Premix →
+          </button>
+        `;
+      } else if (po.stage === "sudah_premix") {
+        actionHtml = `
+          <div class="flex gap-1.5">
+            <select id="sel-machine-${po.id}" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-slate-50">
+              ${state.machines.map(m => `<option value="${m.id}" ${po.targetMachine === m.id ? "selected" : ""}>${m.id}</option>`).join("")}
+            </select>
+            <button onclick="startMillingOnMachine('${po.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-1.5 px-2.5 rounded-lg transition cursor-pointer">
+              Mulai Giling →
+            </button>
+          </div>
+        `;
+      } else if (po.stage === "sedang_giling") {
+        actionHtml = `
+          <div class="w-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold py-1.5 px-3 rounded-lg text-center">
+            Sedang Giling di ${po.targetMachine}
+          </div>
+        `;
+      } else if (po.stage === "selesai_giling") {
+        actionHtml = `
+          <div class="w-full bg-emerald-100/80 text-emerald-800 text-xs font-extrabold py-1.5 px-3 rounded-lg text-center">
+            ✓ Selesai Giling
+          </div>
+        `;
+      }
+
+      return `
+        <div class="bg-white rounded-xl border ${po.kurangBahan ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200/90'} p-3.5 shadow-xs hover:shadow-md transition">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[11px] font-bold text-slate-500 tabular-nums">${po.poNumber}</span>
+            <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold px-2 py-0.5 rounded">
+              ${po.vessel}
+            </span>
+          </div>
+
+          <div class="text-xs font-extrabold text-slate-900 leading-snug mb-2">
+            ${po.itemName}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-[11px] mb-2.5">
+            <span class="text-slate-500">Batch: <strong class="text-slate-800">${po.batch}</strong></span>
+            <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-1.5 py-0.5 rounded text-[10px]">
+              ◎ ${po.targetMachine}
+            </span>
+            ${po.kurangBahan ? `<span class="bg-rose-100 text-rose-700 font-extrabold px-1.5 py-0.5 rounded text-[10px]">KURANG BAHAN</span>` : ""}
+          </div>
+
+          ${po.note ? `
+            <div class="bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold px-2.5 py-1.5 rounded-md mb-2.5">
+              ${po.note}
+            </div>
+          ` : ""}
+
+          ${actionHtml}
+
+          <div class="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 text-[11px]">
+            <button onclick="openEditModal('${po.id}')" class="text-slate-500 hover:text-sky-600 font-semibold cursor-pointer">
+              ✎ Edit
+            </button>
+            <button onclick="deletePo('${po.id}')" class="text-rose-500 hover:text-rose-700 font-semibold cursor-pointer">
+              🗑 Hapus
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function advanceStage(poId, nextStage) {
+      const po = state.pos.find(p => p.id === poId);
+      if (!po) return;
+      po.stage = nextStage;
+      saveState();
+      renderAll();
+      showToast(`PO ${po.poNumber} dipindahkan ke ${nextStage.replace("_", " ").toUpperCase()}`);
+    }
+
+    function startMillingOnMachine(poId) {
+      const po = state.pos.find(p => p.id === poId);
+      const sel = document.getElementById(`sel-machine-${poId}`);
+      if (!po || !sel) return;
+
+      const machineId = sel.value;
+      const machine = state.machines.find(m => m.id === machineId);
+      if (!machine) return;
+
+      if (machine.status === "Sedang Giling" && machine.activePoId) {
+        alert(`Mesin ${machineId} masih aktif mengerjakan PO lain. Selesaikan dulu proses di kartu mesin ${machineId}.`);
+        return;
+      }
+
+      po.targetMachine = machineId;
+      po.stage = "sedang_giling";
+      machine.status = "Sedang Giling";
+      machine.activePoId = po.id;
+      machine.startedAt = Date.now();
+
+      saveState();
+      renderAll();
+      showToast(`Mesin ${machineId} mulai giling PO ${po.poNumber}`);
+    }
+
+    // MODAL CRUD
+    function openAddModal() {
+      document.getElementById("modalTitle").textContent = "Tambah PO Baru";
+      document.getElementById("editPoId").value = "";
+      document.getElementById("poForm").reset();
+      document.getElementById("poModal").classList.remove("hidden");
+    }
+
+    function openEditModal(poId) {
+      const po = state.pos.find(p => p.id === poId);
+      if (!po) return;
+      document.getElementById("modalTitle").textContent = `Edit PO ${po.poNumber}`;
+      document.getElementById("editPoId").value = po.id;
+      document.getElementById("inputPoNumber").value = po.poNumber;
+      document.getElementById("inputItemName").value = po.itemName;
+      document.getElementById("inputBatch").value = po.batch;
+      document.getElementById("inputVessel").value = po.vessel;
+      document.getElementById("inputTargetMachine").value = po.targetMachine;
+      document.getElementById("inputStage").value = po.stage === "sedang_giling" ? "sudah_premix" : po.stage;
+      document.getElementById("inputKurangBahan").checked = !!po.kurangBahan;
+      document.getElementById("inputNote").value = po.note || "";
+      document.getElementById("poModal").classList.remove("hidden");
+    }
+
+    function closePoModal() {
+      document.getElementById("poModal").classList.add("hidden");
+    }
+
+    function savePoForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editPoId").value;
+      const payload = {
+        poNumber: document.getElementById("inputPoNumber").value.trim(),
+        itemName: document.getElementById("inputItemName").value.trim().toUpperCase(),
+        batch: document.getElementById("inputBatch").value.trim(),
+        vessel: document.getElementById("inputVessel").value,
+        targetMachine: document.getElementById("inputTargetMachine").value,
+        stage: document.getElementById("inputStage").value,
+        kurangBahan: document.getElementById("inputKurangBahan").checked,
+        note: document.getElementById("inputNote").value.trim()
+      };
+
+      if (editId) {
+        const idx = state.pos.findIndex(p => p.id === editId);
+        if (idx !== -1) state.pos[idx] = { ...state.pos[idx], ...payload };
+        showToast(`PO ${payload.poNumber} diperbarui`);
+      } else {
+        state.pos.unshift({ id: "po-" + Date.now(), ...payload });
+        showToast(`PO ${payload.poNumber} ditambahkan`);
+      }
+
+      closePoModal();
+      saveState();
+      renderAll();
+    }
+
+    function deletePo(poId) {
+      const po = state.pos.find(p => p.id === poId);
+      if (!po) return;
+      if (!confirm(`Hapus PO ${po.poNumber} (${po.itemName})?`)) return;
+
+      // Clear from machine if active
+      state.machines.forEach(m => {
+        if (m.activePoId === poId) {
+          m.activePoId = null;
+          m.startedAt = null;
+          m.status = "Tunggu Jadwal";
+        }
+      });
+
+      state.pos = state.pos.filter(p => p.id !== poId);
+      saveState();
+      renderAll();
+      showToast(`PO ${po.poNumber} dihapus`);
+    }
+
+    function manualRefresh() {
+      renderAll();
+      showToast("Data dashboard diperbarui");
+    }
+
+    function resetDemoData() {
+      if (!confirm("Kembalikan data ke kondisi awal demo?")) return;
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      renderAll();
+      showToast("Data demo di-reset");
+    }
+
+    document.getElementById("searchInput").addEventListener("input", renderKanban);
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      renderKanban();
+    });
+
+    function renderAll() {
+      renderKPI();
+      renderMachines();
+      renderKanban();
+      updateClock();
+    }
+
+    renderAll();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
